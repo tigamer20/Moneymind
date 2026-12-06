@@ -1,0 +1,24 @@
+# Render Blueprint for MoneyMind. In Render: New > Blueprint > pick this repository.
+# The database is NOT on Render: Render's free disk is wiped at every restart and its free
+# Postgres expires after 30 days. Use a free Neon Postgres database and paste its URL below.
+services:
+  - type: web
+    name: moneymind
+    runtime: node
+    plan: free
+    region: ohio # pair with a Neon database in "AWS US East 2 (Ohio)" for speed
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # Render asks for it: paste the Neon connection string
+      - key: APP_PASSWORD
+        sync: false # Render asks for it: choose your login password
+      - key: SESSION_SECRET
+        generateValue: true # Render generates a long random value once

@@ -80,8 +80,23 @@ function normaliseRow(row) {
 
 async function openPostgres(url) {
   const { default: pg } = await import('pg');
+  // Neon connection strings end in ?sslmode=require&channel_binding=require. pg would warn that
+  // sslmode=require changes meaning in a future version, so take those two options out of the
+  // string and set them explicitly: verified TLS (Neon uses public certificates) and channel
+  // binding when asked for. Settings left in the string would override the explicit ones.
+  const parsed = new URL(url);
+  const sslmode = parsed.searchParams.get('sslmode');
+  const channelBinding = parsed.searchParams.get('channel_binding');
+  parsed.searchParams.delete('sslmode');
+  parsed.searchParams.delete('channel_binding');
+  let ssl;
+  if (sslmode === 'disable') ssl = false;
+  else if (sslmode === 'no-verify') ssl = { rejectUnauthorized: false };
+  else if (sslmode) ssl = { rejectUnauthorized: true };
   const pool = new pg.Pool({
-    connectionString: url,
+    connectionString: parsed.toString(),
+    ...(ssl === undefined ? {} : { ssl }),
+    enableChannelBinding: channelBinding === 'require',
     max: 5,
     // Serverless Postgres (Neon) closes idle connections: recycle them before that happens.
     idleTimeoutMillis: 60_000,
